@@ -14,7 +14,7 @@ A powerful VS Code extension that brings GitHub-style Markdown previews and one-
 
 - **Rich Markdown Preview** - Instant, side-by-side preview with GitHub-like styling
 
-![Enhanced Preview Demo](https://raw.githubusercontent.com/nur-srijan/markdown-preview-export/main/assets/MainDemo.gif)
+![Enhanced Preview Demo](https://raw.githubusercontent.com/nur-srijan/markdown-preview-export/main/assets/MainDemo2.gif)
 
 - **Export to PDF** - Create professional PDF documents with proper formatting
 
@@ -27,7 +27,8 @@ A powerful VS Code extension that brings GitHub-style Markdown previews and one-
 - **Real-time Updates** - See changes instantly as you type
 - **Syntax Highlighting** - Beautiful code blocks with syntax highlighting
 - **Math Support** - Support for KaTeX math rendering
-- **Mermaid Diagrams** - Render ` ```mermaid ` fences in the enhanced preview, HTML export, and PDF
+- **Mermaid Diagrams** - Render ` ```mermaid ` fences in the enhanced preview, standalone HTML exports (offline-ready), and PDFs with automatic light/dark theme adaptation
+- **Interactive Zoom & Pan** - Click any Mermaid diagram (or its **Zoom** button) or standalone image to open a full-screen viewer with mouse-wheel zoom, zoom controls, and drag-to-pan
 - **Responsive Design** - Looks great on any device or screen size
 
 ## 🚀 Quick Start
@@ -92,6 +93,7 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 ## 🙏 Acknowledgments
 - [Marked](https://github.com/markedjs/marked) - For Markdown parsing
 - [Highlight.js](https://highlightjs.org/) - For syntax highlighting
+- [Mermaid](https://mermaid.js.org/) - For diagram rendering
 - [Puppeteer](https://pptr.dev/) - For PDF generation
 
 ---

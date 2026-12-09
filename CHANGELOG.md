@@ -1,10 +1,28 @@
 # Changelog
 
-## [Unreleased]
+## [1.4.0-rc.1] - 2026-12-10
 
-### New Features
+### 🚀 New Features
 
-- **Mermaid Diagrams**: Fenced `mermaid` blocks render as diagrams in the enhanced preview, exported HTML, and PDF.
+- **Mermaid Diagrams**: Fenced `mermaid` code blocks now render as diagrams in the Enhanced Preview, exported HTML, and exported PDF (other code blocks continue using `highlight.js`).
+  - **Offline & Bundled**: Vendors Mermaid 11 locally (`assets/vendor/mermaid/mermaid.min.js`), loads it only when a document contains Mermaid diagrams, and inlines it into exported HTML for offline viewing.
+  - **Theme-Aware Rendering**: Diagrams in Enhanced Preview and exported HTML automatically adapt to VS Code light/dark themes and OS `prefers-color-scheme` changes.
+  - **PDF Export Support**: Waits for diagrams to finish rendering before printing, uses a clean light theme with vector SVG labels (`htmlLabels: false`), and avoids page breaks inside diagram blocks.
+- **Interactive Zoom & Pan Viewer**: Added a lightbox zoom modal (`#preview-zoom-modal`) for both Mermaid diagrams (via the **Zoom** button or clicking the diagram) and standalone images (`img:not(.emoji)`):
+  - Supports Zoom In / Zoom Out / Reset (`20%`–`600%`), mouse-wheel zoom, drag-to-pan, and closing via the close button, `Esc`, or clicking the backdrop.
+  - Automatically omitted from PDF exports.
+
+### ✨ Improvements
+
+- **Diagram & Image Sizing**:
+  - Styled Mermaid blocks as centered cards (`max-width: 88%`, `margin: 1.5em auto`, horizontal scroll fallback) with dynamic container fitting so small diagrams stay compact while large diagrams expand cleanly without collapsing.
+  - Applied standard document margins (`max-width: 88%` in preview/HTML, `85%` in PDF) to standalone images while preserving inline sizing for emojis, table images, and alert images.
+- **Documentation & Examples**: Updated `README.md` (including the refreshed demo asset) and added `example-mermaid.md` with sample diagrams.
+
+### 🔒 Security & Dependencies
+
+- **Mermaid Sanitization**: HTML-escapes diagram source before insertion and initializes Mermaid with `securityLevel: 'strict'`.
+- **Vulnerability Fixes**: Updated `sanitize-html` (`^2.17.7`), `puppeteer-core` (`^24.43.1`), and lockfile dependencies (`brace-expansion`, `browserslist`, `fast-uri`, `ip-address`, `js-yaml`, `linkify-it`, `nanoid`, `postcss`, `qs`, `undici`) to remediate reported security advisories.
 
 ## [1.3.0](https://marketplace.visualstudio.com/items?itemName=nur-srijan.markdown-rich-preview&version=1.3.0) - 2026-06-30
 
@@ -110,7 +128,7 @@ All notable changes to this project will be documented in this file.
 ## [Planned]
 ### 🚧 Coming Soon
 
-- 🧜‍♀️ Support for **Mermaid diagrams** and **PlantUML**.
+- 🧜‍♀️ Support for **PlantUML**.
 - 🎨 Support for custom themes.
 - ⚡ Fixing possible performance issues, memory leaks and other bugs.
 - 🚀 Support for JetBrains, Vim, Sublime Text (as standalone tools or plugins).
