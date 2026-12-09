@@ -125,6 +125,36 @@ suite('Helpers Test Suite', () => {
             assert.strictEqual(html.includes('mermaid/mermaid.min.js'), false);
         });
 
+        test('should include zoom button and zoom modal for mermaid in preview', () => {
+            const markdown = '```mermaid\ngraph TD\n  A-->B\n```';
+            const html = getHtmlForWebview(markdown, false, 'file:///path/to/assets');
+            assert.ok(html.includes('class="mermaid-zoom-btn"'));
+            assert.ok(html.includes('id="preview-zoom-modal"'));
+            assert.ok(html.includes('zoomMermaid'));
+            assert.ok(html.includes('openZoomModal'));
+            assert.ok(html.includes('.mermaid-block'));
+            assert.ok(html.includes('max-width: 88%'));
+            assert.ok(html.includes('margin: 1.5em auto'));
+        });
+
+        test('should omit zoom button and zoom modal in PDF export', () => {
+            const markdown = '```mermaid\ngraph TD\n  A-->B\n```';
+            const html = getHtmlForWebview(markdown, true, 'file:///path/to/assets');
+            assert.strictEqual(html.includes('class="mermaid-zoom-btn"'), false);
+            assert.strictEqual(html.includes('id="preview-zoom-modal"'), false);
+            assert.ok(html.includes('.mermaid-zoom-btn,'));
+            assert.ok(html.includes('display: none !important;'));
+        });
+
+        test('should style normal images with standard margins and document constraints', () => {
+            const markdown = '![Alt text](image.png)';
+            const html = getHtmlForWebview(markdown, false);
+            assert.ok(html.includes('img:not(.emoji)'));
+            assert.ok(html.includes('max-width: 88%'));
+            assert.ok(html.includes('margin: 1.5em auto'));
+            assert.ok(html.includes('cursor: zoom-in'));
+        });
+
         test('should use local vendor assets when assetBase is provided', () => {
             const assetBase = 'file:///path/to/assets';
             const html = getHtmlForWebview('# Hello', false, assetBase);

@@ -14,7 +14,7 @@ A powerful VS Code extension that brings GitHub-style Markdown previews and one-
 
 - **Rich Markdown Preview** - Instant, side-by-side preview with GitHub-like styling
 
-![Enhanced Preview Demo](https://raw.githubusercontent.com/nur-srijan/markdown-preview-export/main/assets/EnhancedPreviewDemo.gif)
+![Enhanced Preview Demo](https://raw.githubusercontent.com/nur-srijan/markdown-preview-export/main/assets/Untitled.gif)
 
 - **Export to PDF** - Create professional PDF documents with proper formatting
 
