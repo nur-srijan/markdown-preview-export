@@ -47,6 +47,80 @@ export function getChromeExecutableCandidates(): string[] {
     return [...envPaths, ...candidates].filter((p, idx, arr) => arr.indexOf(p) === idx);
 }
 
+function escapeHtml(value: string): string {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+function mermaidLibraryTag(vendor: string | undefined, inlineMermaidJs?: string): string {
+    if (inlineMermaidJs) {
+        const safe = inlineMermaidJs.replace(/<\/script/gi, '<\\/script');
+        return `<script>${safe}</script>`;
+    }
+    if (vendor) {
+        return `<script src="${vendor}/mermaid/mermaid.min.js"></script>`;
+    }
+    return '';
+}
+
+function mermaidBootScript(isForPdf: boolean): string {
+    const lightScript = isForPdf
+        ? 'var light = true;'
+        : `var isVSCode = document.body.classList.contains('vscode-light') || document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast');
+        var light = isVSCode ? document.body.classList.contains('vscode-light') : !window.matchMedia('(prefers-color-scheme: dark)').matches;`;
+
+    return `<script>
+window.renderMermaid = async function () {
+    try {
+        if (!window.mermaid) {
+            return;
+        }
+        var nodes = Array.prototype.slice.call(document.querySelectorAll('.mermaid'));
+        if (!nodes.length) {
+            return;
+        }
+        nodes.forEach(function (el) {
+            if (!el.dataset.source) {
+                el.dataset.source = el.textContent;
+            }
+            el.removeAttribute('data-processed');
+            el.textContent = el.dataset.source;
+        });
+        ${lightScript}
+        window.mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: 'strict',
+            theme: light ? 'default' : 'dark',
+            htmlLabels: ${isForPdf ? 'false' : 'true'},
+            flowchart: { htmlLabels: ${isForPdf ? 'false' : 'true'} }
+        });
+        await window.mermaid.run({ nodes: nodes });
+        nodes.forEach(function (el) {
+            var svg = el.querySelector('svg');
+            if (!svg) {
+                return;
+            }
+            svg.style.width = '100%';
+            var block = el.closest('.mermaid-block');
+            if (block && svg.style.maxWidth) {
+                var maxW = parseFloat(svg.style.maxWidth);
+                if (maxW && !isNaN(maxW)) {
+                    block.style.maxWidth = 'min(88%, ' + Math.max(maxW + 48, 160) + 'px)';
+                }
+            }
+        });
+    } catch (err) {
+        console.error(err);
+    } finally {
+        window.__mermaidReady = true;
+    }
+};
+${isForPdf ? 'window.renderMermaid();' : ''}
+</script>`;
+}
+
 
 export function getHtmlForWebview(
     markdownContent: string,
@@ -55,7 +129,8 @@ export function getHtmlForWebview(
     documentPath?: string,
     workspaceRoot?: string,
     imageResolver?: (href: string) => string,
-    cspSource?: string
+    cspSource?: string,
+    inlineMermaidJs?: string
 ): string {
     const marked = new Marked();
     const renderer = new marked.Renderer();
@@ -92,6 +167,12 @@ export function getHtmlForWebview(
 
     renderer.code = ({ text: code, lang: language }: { text: string, lang?: string }) => {
         const lang = language || 'plaintext';
+        if (lang.trim().split(/\s+/)[0].toLowerCase() === 'mermaid') {
+            const zoomButton = !isForPdf
+                ? `<button class="mermaid-zoom-btn" type="button" title="Zoom Diagram" aria-label="Zoom Diagram" onclick="zoomMermaid(this)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg><span>Zoom</span></button>`
+                : '';
+            return `<div class="mermaid-block">${zoomButton}<div class="mermaid">${escapeHtml(code)}</div></div>`;
+        }
         try {
             const validLanguage = hljs.getLanguage(lang) ? lang : 'plaintext';
             const highlightedCode = hljs.highlight(code, { language: validLanguage }).value;
@@ -197,7 +278,8 @@ export function getHtmlForWebview(
         ]),
         allowedAttributes: {
             ...sanitizeHtml.defaults.allowedAttributes,
-            '*': ['style', 'class', 'id', 'title', 'aria-hidden', 'data-copy-text', 'onclick'],
+            '*': ['style', 'class', 'id', 'title', 'aria-hidden', 'aria-label', 'data-copy-text', 'onclick'],
+            'button': ['class', 'id', 'title', 'aria-label', 'onclick', 'type'],
             'div': ['class', 'id', 'style'],
             'p': ['class', 'id', 'style'],
             'span': ['class', 'id', 'style'],
@@ -256,12 +338,17 @@ export function getHtmlForWebview(
         vendor = `file://${encodedPath.startsWith('/') ? '' : '/'}${encodedPath}`;
     }
 
+    const hasMermaid = htmlContent.includes('class="mermaid"');
+    const mermaidMarkup = hasMermaid
+        ? `${mermaidLibraryTag(vendor, inlineMermaidJs)}\n${mermaidBootScript(isForPdf)}`
+        : '';
+
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${isForPdf ? ' data-export="pdf"' : ''}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource || '*'} 'self' data: https: file:; script-src ${cspSource || '*'} 'unsafe-inline'; style-src ${cspSource || '*'} 'unsafe-inline' https: file:; font-src ${cspSource || '*'} https: file:;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource || '*'} 'self' data: https: file:; script-src ${cspSource || '*'} 'unsafe-inline' 'unsafe-eval' file:; style-src ${cspSource || '*'} 'unsafe-inline' https: file:; font-src ${cspSource || '*'} https: file:;">
     <title>Markdown: Rich Preview</title>
     ${!isForPdf ? `
     <link id="highlight-css-light" rel="stylesheet" href="${vendor ? vendor + '/highlight/styles/github.min.css' : 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css'}" disabled>
@@ -319,12 +406,28 @@ export function getHtmlForWebview(
                 background-color: #eaecef !important;
                 border-bottom: 1px solid #eaecef !important;
             }
-            .copy-button {
+            .copy-button,
+            .mermaid-zoom-btn,
+            .preview-zoom-overlay {
                 display: none !important;
             }
             .hljs {
                 background: #f6f8fa !important;
                 color: #24292e !important;
+            }
+            .mermaid-block {
+                page-break-inside: avoid;
+                background-color: transparent !important;
+                border: 1px solid #eaecef !important;
+                box-shadow: none !important;
+                max-width: 85% !important;
+                margin: 1.5em auto !important;
+            }
+            img:not(.emoji) {
+                max-width: 85% !important;
+                margin: 1.5em auto !important;
+                page-break-inside: avoid !important;
+                box-shadow: none !important;
             }
             hr {
                 page-break-after: auto;
@@ -539,9 +642,34 @@ export function getHtmlForWebview(
         table tr:nth-child(2n) {
             background-color: var(--table-zebra-bg);
         }
-        img {
+        img:not(.emoji) {
+            max-width: 88%;
+            height: auto;
+            box-sizing: border-box;
+            border-radius: 4px;
+        }
+        p > img:only-child:not(.emoji),
+        p > a:only-child > img:only-child:not(.emoji) {
+            display: block;
+            margin: 1.5em auto;
+            cursor: zoom-in;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+            transition: opacity 0.2s;
+        }
+        p > img:only-child:not(.emoji):hover,
+        p > a:only-child > img:only-child:not(.emoji):hover {
+            opacity: 0.95;
+        }
+        table img:not(.emoji) {
             max-width: 100%;
-            box-sizing: content-box;
+            margin: 0 auto;
+            display: inline-block;
+            box-shadow: none;
+        }
+        .markdown-alert img:not(.emoji) {
+            max-width: 100%;
+            margin: 0.5em auto;
+            box-shadow: none;
         }
         /* GitHub-style Alerts */
         .markdown-alert {
@@ -628,12 +756,358 @@ export function getHtmlForWebview(
             color: var(--blockquote-fg);
             text-transform: uppercase;
         }
+        .mermaid-block {
+            position: relative;
+            margin: 1.5em auto;
+            max-width: 88%;
+            background-color: var(--code-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 1.5em 1em;
+            box-sizing: border-box;
+            text-align: center;
+            overflow-x: auto;
+        }
+        .mermaid-block .mermaid {
+            display: block;
+            margin: 0 auto;
+            text-align: center;
+            cursor: zoom-in;
+        }
+        .mermaid-block svg {
+            max-width: 100%;
+            height: auto;
+            display: inline-block;
+            margin: 0 auto;
+        }
+        .mermaid-zoom-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 8px;
+            font-size: 12px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            color: var(--preview-fg);
+            background-color: var(--code-header-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            cursor: pointer;
+            opacity: 0.75;
+            transition: opacity 0.2s, background-color 0.2s;
+            z-index: 5;
+        }
+        .mermaid-block:hover .mermaid-zoom-btn,
+        .mermaid-zoom-btn:focus-visible {
+            opacity: 1;
+        }
+        .mermaid-zoom-btn:hover {
+            opacity: 1;
+            background-color: var(--button-hover-bg);
+        }
+        .preview-zoom-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 10000;
+            background: rgba(0, 0, 0, 0.78);
+            backdrop-filter: blur(6px);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+        }
+        .preview-zoom-overlay.active {
+            display: flex;
+        }
+        .preview-zoom-toolbar {
+            position: absolute;
+            top: 16px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: var(--code-header-bg, #21262d);
+            border: 1px solid var(--border-color, #30363d);
+            border-radius: 20px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+            z-index: 10002;
+        }
+        .preview-zoom-tool-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px 8px;
+            font-size: 13px;
+            font-family: inherit;
+            color: var(--preview-fg, #c9d1d9);
+            background: transparent;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.15s, color 0.15s;
+        }
+        .preview-zoom-tool-btn:hover {
+            background: var(--button-hover-bg, rgba(255, 255, 255, 0.1));
+        }
+        .preview-zoom-close:hover {
+            background: rgba(230, 50, 50, 0.35);
+            color: #ff6b6b;
+        }
+        .preview-zoom-viewport {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+        }
+        .preview-zoom-viewport.is-dragging {
+            cursor: grabbing;
+        }
+        .preview-zoom-canvas {
+            transform-origin: center center;
+            transition: transform 0.08s ease-out;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--preview-bg, #ffffff);
+            color: var(--preview-fg, #24292e);
+            padding: 24px;
+            border-radius: 8px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+            border: 1px solid var(--border-color, #30363d);
+            box-sizing: border-box;
+            max-width: 90vw;
+            max-height: 85vh;
+            overflow: visible;
+        }
+        .preview-zoom-canvas svg {
+            max-width: 85vw;
+            max-height: 80vh;
+            width: auto;
+            height: auto;
+            display: block;
+        }
+        .preview-zoom-canvas img {
+            max-width: 85vw;
+            max-height: 80vh;
+            width: auto;
+            height: auto;
+            display: block;
+            margin: 0 !important;
+            box-shadow: none !important;
+        }
     </style>
 </head>
 <body>
     ${htmlContent}
+    ${mermaidMarkup}
     ${!isForPdf ? `
+    <div id="preview-zoom-modal" class="preview-zoom-overlay" aria-hidden="true" role="dialog" aria-label="Diagram and Image Viewer">
+        <div class="preview-zoom-toolbar">
+            <button class="preview-zoom-tool-btn" id="preview-zoom-out" title="Zoom Out" aria-label="Zoom Out" onclick="zoomModalAction('out')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    <line x1="8" y1="11" x2="14" y2="11"></line>
+                </svg>
+            </button>
+            <button class="preview-zoom-tool-btn preview-zoom-level-btn" id="preview-zoom-reset" title="Reset Zoom" aria-label="Reset Zoom" onclick="zoomModalAction('reset')">
+                <span id="preview-zoom-level">100%</span>
+            </button>
+            <button class="preview-zoom-tool-btn" id="preview-zoom-in" title="Zoom In" aria-label="Zoom In" onclick="zoomModalAction('in')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    <line x1="11" y1="8" x2="11" y2="14"></line>
+                    <line x1="8" y1="11" x2="14" y2="11"></line>
+                </svg>
+            </button>
+            <button class="preview-zoom-tool-btn preview-zoom-close" id="preview-zoom-close" title="Close (Esc)" aria-label="Close" onclick="closeZoomModal()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+        <div class="preview-zoom-viewport" id="preview-zoom-viewport">
+            <div class="preview-zoom-canvas" id="preview-zoom-canvas"></div>
+        </div>
+    </div>
     <script>
+        var currentZoomScale = 1;
+        var currentPanX = 0;
+        var currentPanY = 0;
+        var isDragging = false;
+        var dragStartX = 0;
+        var dragStartY = 0;
+        var initialPanX = 0;
+        var initialPanY = 0;
+
+        function updateZoomTransform() {
+            var canvas = document.getElementById('preview-zoom-canvas');
+            var levelLabel = document.getElementById('preview-zoom-level');
+            if (canvas) {
+                canvas.style.transform = 'translate(' + currentPanX + 'px, ' + currentPanY + 'px) scale(' + currentZoomScale + ')';
+            }
+            if (levelLabel) {
+                levelLabel.textContent = Math.round(currentZoomScale * 100) + '%';
+            }
+        }
+
+        function openZoomModal(node, type) {
+            var modal = document.getElementById('preview-zoom-modal');
+            var canvas = document.getElementById('preview-zoom-canvas');
+            if (!modal || !canvas) return;
+
+            canvas.innerHTML = '';
+            
+            if (type === 'svg') {
+                node.style.maxWidth = 'none';
+                node.style.maxHeight = 'none';
+                node.style.width = '100%';
+                node.style.height = 'auto';
+                node.style.cursor = 'default';
+                canvas.appendChild(node);
+            } else if (type === 'img') {
+                node.style.maxWidth = '100%';
+                node.style.maxHeight = '80vh';
+                node.style.width = 'auto';
+                node.style.height = 'auto';
+                node.style.cursor = 'default';
+                canvas.appendChild(node);
+            } else {
+                canvas.appendChild(node);
+            }
+
+            currentZoomScale = 1;
+            currentPanX = 0;
+            currentPanY = 0;
+            updateZoomTransform();
+
+            modal.classList.add('active');
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeZoomModal() {
+            var modal = document.getElementById('preview-zoom-modal');
+            var canvas = document.getElementById('preview-zoom-canvas');
+            if (!modal) return;
+
+            modal.classList.remove('active');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.style.overflow = '';
+            if (canvas) {
+                canvas.innerHTML = '';
+            }
+        }
+
+        function setZoomScale(newScale) {
+            currentZoomScale = Math.min(Math.max(newScale, 0.2), 6.0);
+            updateZoomTransform();
+        }
+
+        function zoomModalAction(action) {
+            if (action === 'in') {
+                setZoomScale(currentZoomScale * 1.25);
+            } else if (action === 'out') {
+                setZoomScale(currentZoomScale / 1.25);
+            } else if (action === 'reset') {
+                currentZoomScale = 1;
+                currentPanX = 0;
+                currentPanY = 0;
+                updateZoomTransform();
+            }
+        }
+
+        function zoomMermaid(button) {
+            var block = button.closest('.mermaid-block');
+            if (!block) return;
+            var svg = block.querySelector('.mermaid svg');
+            if (svg) {
+                openZoomModal(svg.cloneNode(true), 'svg');
+            } else {
+                var mermaidDiv = block.querySelector('.mermaid');
+                if (mermaidDiv) {
+                    openZoomModal(mermaidDiv.cloneNode(true), 'element');
+                }
+            }
+        }
+
+        (function initZoomInteractions() {
+            var viewport = document.getElementById('preview-zoom-viewport');
+            if (!viewport) return;
+
+            viewport.addEventListener('wheel', function(e) {
+                e.preventDefault();
+                var delta = e.deltaY < 0 ? 1.15 : 0.85;
+                setZoomScale(currentZoomScale * delta);
+            }, { passive: false });
+
+            viewport.addEventListener('mousedown', function(e) {
+                if (e.target.closest('.preview-zoom-toolbar')) return;
+                isDragging = true;
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+                initialPanX = currentPanX;
+                initialPanY = currentPanY;
+                viewport.classList.add('is-dragging');
+            });
+
+            window.addEventListener('mousemove', function(e) {
+                if (!isDragging) return;
+                currentPanX = initialPanX + (e.clientX - dragStartX);
+                currentPanY = initialPanY + (e.clientY - dragStartY);
+                updateZoomTransform();
+            });
+
+            window.addEventListener('mouseup', function() {
+                if (isDragging) {
+                    isDragging = false;
+                    viewport.classList.remove('is-dragging');
+                }
+            });
+
+            viewport.addEventListener('click', function(e) {
+                if (e.target === viewport) {
+                    closeZoomModal();
+                }
+            });
+
+            window.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' || e.key === 'Esc') {
+                    closeZoomModal();
+                }
+            });
+
+            document.addEventListener('click', function(e) {
+                var img = e.target.closest('img:not(.emoji)');
+                if (img && !img.closest('.preview-zoom-overlay')) {
+                    if (img.closest('a')) {
+                        return;
+                    }
+                    openZoomModal(img.cloneNode(true), 'img');
+                    return;
+                }
+                var mermaidEl = e.target.closest('.mermaid-block .mermaid');
+                if (mermaidEl && !e.target.closest('.mermaid-zoom-btn')) {
+                    var svg = mermaidEl.querySelector('svg');
+                    if (svg) {
+                        openZoomModal(svg.cloneNode(true), 'svg');
+                    }
+                }
+            });
+        })();
+
         function updateTheme() {
             const isVSCode = document.body.classList.contains('vscode-light') || 
                              document.body.classList.contains('vscode-dark') || 
@@ -651,6 +1125,9 @@ export function getHtmlForWebview(
             if (linkLight && linkDark) {
                 linkLight.disabled = !isLight;
                 linkDark.disabled = isLight;
+            }
+            if (window.renderMermaid) {
+                window.renderMermaid();
             }
         }
         
