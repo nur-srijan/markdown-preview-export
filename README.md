@@ -1,12 +1,10 @@
-# Markdown Rich Preview & Export 🚀
+# Markdown Rich Preview & Export
 
-[![CI](https://github.com/nur-srijan/markdown-preview-export/actions/workflows/ci.yml/badge.svg)](https://github.com/nur-srijan/markdown-preview-export/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/nur-srijan/markdown-preview-export/graph/badge.svg?token=5ZKSR016YD)](https://codecov.io/gh/nur-srijan/markdown-preview-export)
 [![VS Code Marketplace Version](https://vsmarketplacebadges.dev/version-short/nur-srijan.markdown-rich-preview.svg)](https://marketplace.visualstudio.com/items?itemName=nur-srijan.markdown-rich-preview)
 [![Open-VSX](https://img.shields.io/open-vsx/v/nur-srijan/markdown-rich-preview?label=Open%20VSX)](https://open-vsx.org/extension/nur-srijan/markdown-rich-preview)
 [![OVSX-down](https://img.shields.io/open-vsx/dt/nur-srijan/markdown-rich-preview)](https://open-vsx.org/extension/nur-srijan/markdown-rich-preview)
-
-**💡 Feature requests or issues?** → Open an issue [here](https://github.com/nur-srijan/markdown-preview-export/issues/new/choose)
+[![CI](https://github.com/nur-srijan/markdown-preview-export/actions/workflows/ci.yml/badge.svg)](https://github.com/nur-srijan/markdown-preview-export/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/nur-srijan/markdown-preview-export/graph/badge.svg?token=5ZKSR016YD)](https://codecov.io/gh/nur-srijan/markdown-preview-export)
 
 A powerful VS Code extension that brings GitHub-style Markdown previews and one-click PDF/HTML exports right into your editor—no more Pandoc hacks or context-switching.
 
