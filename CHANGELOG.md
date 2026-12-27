@@ -1,8 +1,8 @@
 # Changelog
 
-## [1.4.0-rc.1] - 2026-12-10
+## [2.0.0] - 2026-12-28
 
-### 🚀 New Features
+### 🚀 New Features (Major Changes)
 
 - **Mermaid Diagrams**: Fenced `mermaid` code blocks now render as diagrams in the Enhanced Preview, exported HTML, and exported PDF (other code blocks continue using `highlight.js`).
   - **Offline & Bundled**: Vendors Mermaid 11 locally (`assets/vendor/mermaid/mermaid.min.js`), loads it only when a document contains Mermaid diagrams, and inlines it into exported HTML for offline viewing.
