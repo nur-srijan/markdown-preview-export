@@ -22,7 +22,7 @@ The YAML block at the top of this file is rendered as a clean table.
 - [x] Support for GitHub alerts
 - [x] Support for footnotes
 - [x] Support for front matter
-- [ ] Support for Mermaid (Coming soon)
+- [x] Support for Mermaid
 
 ### 4. Footnotes
 Here is a reference to a footnote[^1].
